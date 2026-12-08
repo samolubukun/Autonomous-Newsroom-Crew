@@ -172,14 +172,23 @@ IMPORTANT:
 2. When extracting, look for the article's publication date in the source content (e.g., "March 12, 2026" or "12/3/2026" or similar). If found, include it in the date_posted field. This helps filter out old stories.\n\n${combinedContent}`,
 		});
 
-		articles = (object.stories || []).map((s) => ({
-			headline: s.headline,
-			summary: s.summary,
-			link: s.link.startsWith("http") ? s.link : s.link,
-			source: s.source,
-			date_posted: s.date_posted,
-			date_found: new Date().toISOString(),
-		}));
+		articles = (object.stories || []).map((s) => {
+			let resolvedLink = s.link;
+			if (resolvedLink && !/^https?:\/\//i.test(resolvedLink) && resolvedLink.startsWith("/")) {
+				const domain = s.source?.replace(/^https?:\/\//i, "").split("/")[0].trim();
+				if (domain && domain.includes(".")) {
+					resolvedLink = `https://${domain}${resolvedLink}`;
+				}
+			}
+			return {
+				headline: s.headline,
+				summary: s.summary,
+				link: resolvedLink,
+				source: s.source,
+				date_posted: s.date_posted,
+				date_found: new Date().toISOString(),
+			};
+		});
 
 		// Deduplicate by URL
 		const uniqueLinks = new Set<string>();

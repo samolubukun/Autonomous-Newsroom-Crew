@@ -10,18 +10,30 @@ const VOICE_MAP = {
 };
 const CHUNK_SIZE = 1950; // Deepgram free limit is 2000 chars per request
 
-// Initialize DigitalOcean Spaces client (S3-compatible via AWS SDK)
-const spacesClient = new S3Client({
-	region: "us-east-1",
-	endpoint: `https://${process.env.DO_SPACES_ENDPOINT || ""}`,
+// Initialize S3-compatible client (Filebase, Cloudflare R2, Backblaze B2, AWS S3, DigitalOcean Spaces, etc.)
+const S3_ENDPOINT_RAW = process.env.S3_ENDPOINT || process.env.DO_SPACES_ENDPOINT || "";
+const S3_ENDPOINT = S3_ENDPOINT_RAW
+	? (S3_ENDPOINT_RAW.startsWith("http://") || S3_ENDPOINT_RAW.startsWith("https://")
+		? S3_ENDPOINT_RAW
+		: `https://${S3_ENDPOINT_RAW}`)
+	: undefined;
+
+const S3_REGION = process.env.S3_REGION || "auto";
+const S3_FORCE_PATH_STYLE = process.env.S3_FORCE_PATH_STYLE === "true";
+
+const s3Client = new S3Client({
+	region: S3_REGION,
+	...(S3_ENDPOINT ? { endpoint: S3_ENDPOINT } : {}),
 	credentials: {
-		accessKeyId: process.env.DO_SPACES_KEY || "",
-		secretAccessKey: process.env.DO_SPACES_SECRET || "",
+		accessKeyId: process.env.S3_ACCESS_KEY_ID || process.env.DO_SPACES_KEY || "",
+		secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || process.env.DO_SPACES_SECRET || "",
 	},
-	forcePathStyle: false,
+	forcePathStyle: S3_FORCE_PATH_STYLE,
 });
 
-const SPACES_BUCKET = process.env.DO_SPACES_BUCKET || "";
+const S3_BUCKET = process.env.S3_BUCKET || process.env.DO_SPACES_BUCKET || "";
+const S3_PUBLIC_URL = (process.env.S3_PUBLIC_URL || "").replace(/\/+$/, "");
+const S3_ACL = process.env.S3_ACL as "public-read" | "private" | undefined;
 
 interface DialogueChunk {
 	speaker: "Host" | "Expert";
@@ -149,24 +161,34 @@ async function saveLocally(filename: string, audioBuffer: ArrayBuffer) {
 }
 
 /**
- * Upload audio to DigitalOcean Spaces
+ * Upload audio to S3-compatible storage (Filebase, R2, B2, S3, DO Spaces, etc.)
  */
 async function uploadToSpaces(filename: string, audioBuffer: ArrayBuffer): Promise<string> {
 	const key = `podcasts/${filename}`;
 
-	await spacesClient.send(
+	await s3Client.send(
 		new PutObjectCommand({
-			Bucket: SPACES_BUCKET,
+			Bucket: S3_BUCKET,
 			Key: key,
 			Body: Buffer.from(audioBuffer),
 			ContentType: "audio/mpeg",
-			ACL: "public-read",
+			...(S3_ACL ? { ACL: S3_ACL } : {}),
 		})
 	);
 
-	const endpoint = process.env.DO_SPACES_ENDPOINT || "";
-	const publicUrl = `https://${SPACES_BUCKET}.${endpoint}/${key}`;
-	console.log(`PodcastVoice: Uploaded to DigitalOcean Spaces: ${publicUrl}`);
+	let publicUrl: string;
+	if (S3_PUBLIC_URL) {
+		publicUrl = `${S3_PUBLIC_URL}/${key}`;
+	} else if (S3_ENDPOINT) {
+		const cleanEndpoint = S3_ENDPOINT.replace(/\/+$/, "");
+		publicUrl = S3_FORCE_PATH_STYLE
+			? `${cleanEndpoint}/${S3_BUCKET}/${key}`
+			: `${cleanEndpoint.replace("://", `://${S3_BUCKET}.`)}/${key}`;
+	} else {
+		publicUrl = `https://${S3_BUCKET}.s3.${S3_REGION}.amazonaws.com/${key}`;
+	}
+
+	console.log(`PodcastVoice: Uploaded to S3 storage: ${publicUrl}`);
 	return publicUrl;
 }
 

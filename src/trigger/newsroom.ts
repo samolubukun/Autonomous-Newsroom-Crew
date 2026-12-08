@@ -116,12 +116,12 @@ export const newsroomPipeline = task({
 
 /**
  * Scheduled Newsroom Pipeline
- * Automatically triggers the newsroom-pipeline task at 8:00 AM UTC every 3 days.
+ * Automatically triggers the newsroom-pipeline task at 8:00 AM UTC every day.
  */
-export const threeDayNewsroomPipeline = schedules.task({
-  id: "three-day-newsroom-pipeline",
+export const dailyNewsroomPipeline = schedules.task({
+  id: "daily-newsroom-pipeline",
   cron: {
-    pattern: "0 8 */3 * *", // 8:00 AM every 3 days UTC
+    pattern: "0 8 * * *", // 8:00 AM every day UTC
     timezone: "UTC",
   },
   run: async (payload) => {
