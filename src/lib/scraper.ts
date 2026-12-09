@@ -1,9 +1,7 @@
-import FirecrawlApp from "@mendable/firecrawl-js";
-
 /**
  * Scraper Factory
- *  1. fastcrw/crw (Primary, Firecrawl-compatible API)
- *  2. Firecrawl (Fallback)
+ *  1. fastcrw/crw (Primary, /v1/scrape & /v1/extract)
+ *  2. Firecrawl v2 (Fallback, https://api.firecrawl.dev/v2)
  */
 export async function scrapeUrl(url: string, options: {
 	formats?: ("markdown" | "html")[];
@@ -69,21 +67,34 @@ export async function scrapeUrl(url: string, options: {
 	}
 
 	try {
-		console.log(`[Scraper] Using Firecrawl fallback for: ${url}`);
-		const firecrawl = new FirecrawlApp({ apiKey: firecrawlKey });
+		console.log(`[Scraper] Using Firecrawl v2 fallback for: ${url}`);
+		const endpoint = options.schema
+			? "https://api.firecrawl.dev/v2/extract"
+			: "https://api.firecrawl.dev/v2/scrape";
+		const body = options.schema
+			? { urls: [url], prompt: options.prompt, schema: options.schema }
+			: { url, formats: options.formats || ["markdown"] };
 
-		if (options.schema) {
-			const result = await firecrawl.extract([url], {
-				prompt: options.prompt,
-				schema: options.schema,
-			});
-			return result as any;
-		}
-
-		const result = await firecrawl.scrapeUrl(url, {
-			formats: options.formats || ["markdown"],
+		const res = await fetch(endpoint, {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${firecrawlKey}`,
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify(body),
 		});
-		return result as any;
+
+		const json = await res.json();
+		if (!res.ok || json?.success === false) {
+			return {
+				success: false,
+				error: json?.error || `Firecrawl v2 returned status ${res.status}`,
+			};
+		}
+		if (json.data && !json.markdown && json.data.markdown) {
+			return { ...json, markdown: json.data.markdown, metadata: json.data.metadata };
+		}
+		return json;
 	} catch (error) {
 		console.error(`[Scraper] Firecrawl fallback failed: ${error instanceof Error ? error.message : String(error)}`);
 		return {
