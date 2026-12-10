@@ -39,7 +39,7 @@ export function DashboardClient({ published, latestPodcast }: { published: any[]
   const [cardSize, setCardSize] = useState<"landscape" | "square" | "portrait">("landscape");
   const [copiedCardLink, setCopiedCardLink] = useState(false);
   const [showTranscript, setShowTranscript] = useState(false);
-  const [transcriptOpen, setTranscriptOpen] = useState(true);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [copiedQuoteIdx, setCopiedQuoteIdx] = useState<number | null>(null);
   const waveformRef = useRef<HTMLDivElement>(null);
 
