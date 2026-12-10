@@ -5,7 +5,7 @@ import Image from "next/image";
 
 export function Navbar() {
 	return (
-		<header className="w-full border-b border-zinc-200 dark:border-white/10 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md sticky top-0 z-40">
+		<header className="w-full border-b border-zinc-200 dark:border-white/10 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md sticky top-0 z-30">
 			<nav className="flex items-center justify-between w-full max-w-7xl mx-auto px-4 sm:px-6 h-16">
 				{/* Logo Section */}
 				<div className="flex items-center gap-3 group">
