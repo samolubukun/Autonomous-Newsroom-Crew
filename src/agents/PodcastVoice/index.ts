@@ -107,7 +107,7 @@ async function generateAudioChunk(chunk: DialogueChunk): Promise<ArrayBuffer> {
 				throw new Error(`Deepgram API error: ${response.status} ${errorText}`);
 			}
 
-			return response.arrayBuffer();
+			return await response.arrayBuffer();
 		} catch (error) {
 			if (attempt === maxAttempts) {
 				throw error;
